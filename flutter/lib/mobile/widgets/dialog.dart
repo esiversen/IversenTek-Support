@@ -89,8 +89,15 @@ void showServerSettingsWithValue(
     apiServerMsg,
   ];
 
+  final isServerLocked = isOptionFixed('custom-rendezvous-server') ||
+      isOptionFixed('relay-server') ||
+      isOptionFixed('key');
+
   dialogManager.show((setState, close, context) {
     Future<bool> submit() async {
+      if (isServerLocked) {
+        return true;
+      }
       setState(() {
         isInProgress = true;
       });
@@ -128,7 +135,9 @@ void showServerSettingsWithValue(
                     EdgeInsets.symmetric(horizontal: 8, vertical: 12),
                 showLabelText: false,
                 validator: validator,
-                autofocus: autofocus,
+                autofocus: autofocus && !isServerLocked,
+                readOnly: isServerLocked,
+                enabled: !isServerLocked,
               ).workaroundFreezeLinuxMint(),
             ),
           ],
@@ -140,6 +149,8 @@ void showServerSettingsWithValue(
         controller: controller,
         errorMsg: errorMsg,
         validator: validator,
+        readOnly: isServerLocked,
+        enabled: !isServerLocked,
       ).workaroundFreezeLinuxMint();
     }
 
@@ -147,7 +158,8 @@ void showServerSettingsWithValue(
       title: Row(
         children: [
           Expanded(child: Text(translate('ID/Relay Server'))),
-          ...ServerConfigImportExportWidgets(controllers, errMsgs),
+          if (!isServerLocked)
+            ...ServerConfigImportExportWidgets(controllers, errMsgs),
         ],
       ),
       content: ConstrainedBox(
@@ -204,18 +216,19 @@ void showServerSettingsWithValue(
         dialogButton('Cancel', onPressed: () {
           close();
         }, isOutline: true),
-        dialogButton(
-          'OK',
-          onPressed: () async {
-            if (await submit()) {
-              close();
-              showToast(translate('Successful'));
-              upSetState?.call(() {});
-            } else {
-              showToast(translate('Failed'));
-            }
-          },
-        ),
+        if (!isServerLocked)
+          dialogButton(
+            'OK',
+            onPressed: () async {
+              if (await submit()) {
+                close();
+                showToast(translate('Successful'));
+                upSetState?.call(() {});
+              } else {
+                showToast(translate('Failed'));
+              }
+            },
+          ),
       ],
     );
   });
@@ -229,9 +242,13 @@ TextFormField serverSettingsTextFormField({
   bool autofocus = false,
   bool showLabelText = true,
   EdgeInsetsGeometry? contentPadding,
+  bool readOnly = false,
+  bool enabled = true,
 }) {
   return TextFormField(
     controller: controller,
+    readOnly: readOnly,
+    enabled: enabled,
     decoration: InputDecoration(
       labelText: showLabelText ? label : null,
       errorText: errorMsg.isEmpty ? null : errorMsg,

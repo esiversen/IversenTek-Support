@@ -326,14 +326,16 @@ impl RendezvousMediator {
         if config::option2bool("stop-service", &Config::get_option("stop-service")) {
             crate::test_rendezvous_server();
         }
-        let server_cloned = server.clone();
-        tokio::spawn(async move {
-            direct_server(server_cloned).await;
-        });
+        if !use_ws() && !config::is_disable_tcp_listen() {
+            let server_cloned = server.clone();
+            tokio::spawn(async move {
+                direct_server(server_cloned).await;
+            });
+        }
         #[cfg(target_os = "android")]
-        let start_lan_listening = true;
+        let start_lan_listening = !use_ws();
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
-        let start_lan_listening = crate::platform::is_installed();
+        let start_lan_listening = !use_ws() && crate::platform::is_installed();
         if start_lan_listening {
             std::thread::spawn(move || {
                 allow_err!(super::lan::start_listening());
@@ -628,8 +630,13 @@ impl RendezvousMediator {
 
     pub async fn start_tcp(server: ServerPtr, host: String) -> ResultType<()> {
         let host = check_port(&host, RENDEZVOUS_PORT);
-        log::info!("start tcp: {}", hbb_common::websocket::check_ws(&host));
-        let mut conn = connect_tcp(host.clone(), CONNECT_TIMEOUT).await?;
+        let dial_endpoint = if use_ws() {
+            hbb_common::websocket::to_wss_443_endpoint(&host, false)
+        } else {
+            host.clone()
+        };
+        log::info!("start tcp: {}", dial_endpoint);
+        let mut conn = connect_tcp(dial_endpoint, CONNECT_TIMEOUT).await?;
         let key = crate::get_key(true).await;
         crate::secure_tcp(&mut conn, &key).await?;
         let mut rz = Self {
@@ -686,19 +693,23 @@ impl RendezvousMediator {
 
     pub async fn start(server: ServerPtr, host: String) -> ResultType<()> {
         log::info!("start rendezvous mediator of {}", host);
-        //If the investment agent type is http or https, then tcp forwarding is enabled.
-        if (cfg!(debug_assertions) && option_env!("TEST_TCP").is_some())
-            || Config::is_proxy()
-            || use_ws()
-            || crate::is_udp_disabled()
-        {
-            Self::start_tcp(server, host).await
-        } else {
-            Self::start_udp(server, host).await
-        }
+        // Always operate over TCP/WSS (port 443 /ws/id); raw WAN UDP is prohibited.
+        Self::start_tcp(server, host).await
     }
 
-    async fn handle_request_relay(&self, rr: RequestRelay, server: ServerPtr) -> ResultType<()> {
+    async fn handle_request_relay(&self, mut rr: RequestRelay, server: ServerPtr) -> ResultType<()> {
+        if use_ws() {
+            let rz_host = hbb_common::websocket::extract_host_only(&self.host);
+            let rr_host = hbb_common::websocket::extract_host_only(&rr.relay_server);
+            if !rz_host.is_empty()
+                && !hbb_common::websocket::is_loopback_or_private_host(&rz_host)
+                && (rr_host.is_empty()
+                    || hbb_common::websocket::is_loopback_or_private_host(&rr_host))
+            {
+                rr.relay_server =
+                    hbb_common::websocket::normalize_relay_host(&rr.relay_server, &self.host);
+            }
+        }
         if let Err(err) = self.check_relay_request(&rr, Instant::now()) {
             hbb_common::throttled_log!(PUNCH_LOG_INTERVAL, warn, "Ignored relay request: {}", err);
             return Ok(());
@@ -750,7 +761,13 @@ impl RendezvousMediator {
             secure,
         );
 
-        let mut socket = connect_tcp(&*self.host, CONNECT_TIMEOUT).await?;
+        let relay_server = hbb_common::websocket::normalize_relay_host(&relay_server, &self.host);
+        let rz_endpoint = if use_ws() {
+            hbb_common::websocket::to_wss_443_endpoint(&self.host, false)
+        } else {
+            self.host.clone()
+        };
+        let mut socket = connect_tcp(&*rz_endpoint, CONNECT_TIMEOUT).await?;
         // A relay response carrying an answer carries this machine's ICE candidates with it, so
         // that half goes out only on an encrypted channel. A server that does not complete the
         // exchange loses the answer, not the relay: the response goes without it, on a fresh
@@ -762,7 +779,7 @@ impl RendezvousMediator {
             if let Err(err) = crate::secure_tcp_required(&mut socket, &key).await {
                 log::warn!("relaying without the WebRTC answer, it cannot be encrypted: {err}");
                 webrtc_sdp_answer = String::new();
-                socket = connect_tcp(&*self.host, CONNECT_TIMEOUT).await?;
+                socket = connect_tcp(&*rz_endpoint, CONNECT_TIMEOUT).await?;
             }
         }
 
@@ -1109,7 +1126,8 @@ impl RendezvousMediator {
         // syncs over IPC, so this (server) process would read the private-server default of "N"
         // and refuse to answer in exactly the self-hosted deployments the transport is for.
         // A proxy still rules it out — ICE would bypass it and leak the real IP.
-        let webrtc_viable = !ph.webrtc_sdp_offer.is_empty()
+        let webrtc_viable = !use_ws()
+            && !ph.webrtc_sdp_offer.is_empty()
             && !Config::is_proxy()
             && (!webrtc_relay_only || WebRTCStream::has_turn_server());
         let webrtc_sdp_answer = if webrtc_viable {
@@ -1365,6 +1383,13 @@ impl RendezvousMediator {
     }
 
     fn get_relay_server(&self, provided_by_rendezvous_server: String) -> String {
+        let rz_host = hbb_common::websocket::extract_host_only(&self.host);
+        if use_ws() && !rz_host.is_empty() && !hbb_common::websocket::is_loopback_or_private_host(&rz_host) {
+            return hbb_common::websocket::normalize_relay_host(
+                &provided_by_rendezvous_server,
+                &self.host,
+            );
+        }
         let mut relay_server = Config::get_option("relay-server");
         if relay_server.is_empty() {
             relay_server = provided_by_rendezvous_server;

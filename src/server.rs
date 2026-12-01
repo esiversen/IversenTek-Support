@@ -404,14 +404,18 @@ async fn create_relay_connection_(
     ipv4: bool,
     meta: ConnectionMeta,
 ) -> ResultType<()> {
-    // The proxy's address family does not constrain the relay target.
-    let relay_server = crate::check_port(relay_server, RELAY_PORT);
-    let use_ws_proxy = Config::is_proxy() && is_ws_endpoint(&check_ws(&relay_server));
-    let mut stream = socket_client::connect_tcp(
-        socket_client::ipv4_to_ipv6(relay_server, ipv4 || use_ws_proxy),
-        CONNECT_TIMEOUT,
-    )
-    .await?;
+    let relay_target = if hbb_common::config::use_ws() {
+        hbb_common::websocket::normalize_relay_endpoint(
+            &relay_server,
+            &Config::get_rendezvous_server(),
+        )
+    } else {
+        // The proxy's address family does not constrain the relay target.
+        let relay_server = crate::check_port(relay_server, RELAY_PORT);
+        let use_ws_proxy = Config::is_proxy() && is_ws_endpoint(&check_ws(&relay_server));
+        socket_client::ipv4_to_ipv6(relay_server, ipv4 || use_ws_proxy)
+    };
+    let mut stream = socket_client::connect_tcp(relay_target, CONNECT_TIMEOUT).await?;
     let mut msg_out = RendezvousMessage::new();
     let licence_key = crate::get_key(true).await;
     msg_out.set_request_relay(RequestRelay {

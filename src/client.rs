@@ -489,9 +489,9 @@ impl Client {
             }
         };
 
-        // Same relay gate as the v6 socket below: under any forced relay the v6 punch cannot
-        // be used, so probing v6 reachability is wasted work on every such connection.
-        if crate::get_ipv6_punch_enabled() && !interface.is_force_relay() {
+        // Same relay gate as the v6 socket below: under any forced relay or WSS-443 mode the v6
+        // punch cannot be used, so probing v6 reachability is skipped completely.
+        if !use_ws() && crate::get_ipv6_punch_enabled() && !interface.is_force_relay() {
             crate::test_ipv6().await;
         }
 
@@ -499,7 +499,7 @@ impl Client {
         let udp =
         // no need to care about multiple rendezvous servers case, since it is acutally not used any more.
         // Shared state for UDP NAT test result
-        if crate::get_udp_punch_enabled() && !interface.is_force_relay() {
+        if !use_ws() && crate::get_udp_punch_enabled() && !interface.is_force_relay() {
             if let Ok((socket, addr)) = new_direct_udp_for_unverified(&rendezvous_server).await {
                 let udp_port = Arc::new(Mutex::new(0));
                 let up_cloned = udp_port.clone();
@@ -515,17 +515,15 @@ impl Client {
         } else {
             (None, None)
         };
-        // Under force-relay a direct IPv6 path is not allowed, so don't bind the v6 socket;
+        // Under force-relay or WSS-443 a direct IPv6 path is not allowed, so don't bind the v6 socket;
         // the controlled side likewise skips v6 when relaying.
-        let ipv6 = if crate::get_ipv6_punch_enabled() && !interface.is_force_relay() {
+        let ipv6 = if !use_ws() && crate::get_ipv6_punch_enabled() && !interface.is_force_relay() {
             crate::get_ipv6_socket().await
         } else {
             None
         };
-        // WebRTC uses its own ICE sockets and does not depend on the legacy UDP punch socket.
-        // When this request carries an offer, `_start_inner` keeps its rendezvous socket solely
-        // for trickle signaling; a separate offer-less request owns any TCP punch attempt.
-        let webrtc_offerer = if Self::should_create_webrtc_offerer(&interface) {
+        // WebRTC uses its own ICE sockets and is disabled when WSS-443-only WAN policy is active.
+        let webrtc_offerer = if !use_ws() && Self::should_create_webrtc_offerer(&interface) {
             // ICE policy follows relay-by-POLICY, not force_relay: under WebSocket the
             // latter is set for the classic paths, but ICE opens its own sockets and may
             // still go direct - that is the only P2P path ws deployments have.
@@ -557,7 +555,8 @@ impl Client {
         // The fallback request exists only to carry a TCP punch, so it is pointless once TCP
         // punch is off — it would reach `connect()` with nothing to try and just open a second
         // relay.
-        if interface.is_force_relay()
+        if use_ws()
+            || interface.is_force_relay()
             || (udp.0.is_none() && !has_webrtc_offerer)
             || !tcp_punch_allowed()
         {
@@ -823,7 +822,12 @@ impl Client {
         // into_inner() once the stream is adopted into a connection attempt.
         let mut webrtc_offerer = webrtc_offerer.map(OffererGuard::new);
         let mut start = Instant::now();
-        let mut socket = connect_tcp(&*rendezvous_server, CONNECT_TIMEOUT).await;
+        let rz_dial = if use_ws() {
+            hbb_common::websocket::to_wss_443_endpoint(&rendezvous_server, false)
+        } else {
+            rendezvous_server.clone()
+        };
+        let mut socket = connect_tcp(&*rz_dial, CONNECT_TIMEOUT).await;
         debug_assert!(!servers.contains(&rendezvous_server));
         let rtt = start.elapsed();
         log::debug!("TCP connection establishment time used: {:?}", rtt);
@@ -831,7 +835,12 @@ impl Client {
             log::info!("try the other servers: {:?}", servers);
             for server in servers {
                 let server = check_port(server, RENDEZVOUS_PORT);
-                socket = connect_tcp(&*server, CONNECT_TIMEOUT).await;
+                let server_dial = if use_ws() {
+                    hbb_common::websocket::to_wss_443_endpoint(&server, false)
+                } else {
+                    server.clone()
+                };
+                socket = connect_tcp(&*server_dial, CONNECT_TIMEOUT).await;
                 if socket.is_ok() {
                     rendezvous_server = server;
                     break;
@@ -929,7 +938,8 @@ impl Client {
             .and_then(|g| g.stream())
             .map(|stream| stream.local_endpoint().to_owned())
             .unwrap_or_default();
-        let allow_tcp_punch = tcp_punch_allowed() && request_allows_tcp_punch(&webrtc_sdp_offer);
+        let allow_tcp_punch =
+            !use_ws() && tcp_punch_allowed() && request_allows_tcp_punch(&webrtc_sdp_offer);
         // Every direct transport this round carries, not one of them: a round can carry several
         // at once (a NAT port and an offer and a v6 address), and since the TCP punch became a
         // switch it can carry none — a single name had to misreport both. `relay` is not a punch,
@@ -960,7 +970,7 @@ impl Client {
             conn_type: conn_type.into(),
             version: crate::VERSION.to_owned(),
             udp_port: udp_nat_port as _,
-            force_relay: interface.is_force_relay(),
+            force_relay: interface.is_force_relay() || use_ws(),
             socket_addr_v6: ipv6.1.unwrap_or_default(),
             switch_code,
             // The offer's envelope itself declares its ICE policy (`ice_policy: "all"` under
@@ -1025,7 +1035,10 @@ impl Client {
                             peer_nat_type = ph.nat_type();
                             is_local = ph.is_local();
                             signed_id_pk = ph.pk.into();
-                            relay_server = ph.relay_server;
+                            relay_server = hbb_common::websocket::normalize_relay_host(
+                                &ph.relay_server,
+                                &rendezvous_server,
+                            );
                             peer_addr = AddrMangle::decode(&ph.socket_addr);
                             feedback = ph.feedback;
                             webrtc_sdp_answer = ph.webrtc_sdp_answer;
@@ -1125,11 +1138,14 @@ impl Client {
                         // Keep relay_server for a WebRTC secure-failure fallback: request_relay
                         // coordinates a FRESH uuid via the rendezvous server, so it works even if
                         // the raced create_relay already consumed the original uuid pairing.
-                        let relay_server_rr = rr.relay_server.clone();
+                        let relay_server_rr = hbb_common::websocket::normalize_relay_host(
+                            &rr.relay_server,
+                            &rendezvous_server,
+                        );
                         let fut = Self::create_relay(
                             &peer,
                             rr.uuid,
-                            rr.relay_server,
+                            relay_server_rr.clone(),
                             &key,
                             conn_type,
                             my_addr.is_ipv4(),
@@ -1460,13 +1476,18 @@ impl Client {
                 connect_timeout = MIN;
             }
         }
+        let normalized_relay_server =
+            hbb_common::websocket::normalize_relay_host(relay_server, rendezvous_server);
+        let relay_server = normalized_relay_server.as_str();
         log::info!("peer address: {}, timeout: {}", peer, connect_timeout);
         let start = std::time::Instant::now();
 
         // Each attempt carries whether its path is direct (4th field). TCP/UDP/IPv6 punch are
         // always direct; WebRTC is direct only when ICE nominated a non-TURN pair.
+        // When WSS-443 policy is active (`use_ws()`), skip raw UDP/TCP hole-punching and degrade
+        // immediately and silently to the WSS port 443 relay.
         let mut direct_futures = Vec::new();
-        if allow_tcp_punch {
+        if !use_ws() && allow_tcp_punch {
             let fut = connect_tcp_local(peer, Some(local_addr), connect_timeout);
             direct_futures.push(
                 async move {
@@ -1476,25 +1497,27 @@ impl Client {
                 .boxed(),
             );
         }
-        if let Some(udp_socket_nat) = udp_socket_nat {
-            direct_futures.push(
-                async move {
-                    let (conn, kcp, typ) =
-                        udp_nat_connect(udp_socket_nat, "UDP", connect_timeout).await?;
-                    Ok((conn, kcp, typ, true))
-                }
-                .boxed(),
-            );
-        }
-        if let Some(udp_socket_v6) = udp_socket_v6 {
-            direct_futures.push(
-                async move {
-                    let (conn, kcp, typ) =
-                        udp_nat_connect(udp_socket_v6, "IPv6", connect_timeout).await?;
-                    Ok((conn, kcp, typ, true))
-                }
-                .boxed(),
-            );
+        if !use_ws() {
+            if let Some(udp_socket_nat) = udp_socket_nat {
+                direct_futures.push(
+                    async move {
+                        let (conn, kcp, typ) =
+                            udp_nat_connect(udp_socket_nat, "UDP", connect_timeout).await?;
+                        Ok((conn, kcp, typ, true))
+                    }
+                    .boxed(),
+                );
+            }
+            if let Some(udp_socket_v6) = udp_socket_v6 {
+                direct_futures.push(
+                    async move {
+                        let (conn, kcp, typ) =
+                            udp_nat_connect(udp_socket_v6, "IPv6", connect_timeout).await?;
+                        Ok((conn, kcp, typ, true))
+                    }
+                    .boxed(),
+                );
+            }
         }
         // Race a clone of the offerer; the guard retains its own clone so a losing/cancelled race
         // still closes the pc (select_ok drops the future's clone without closing).
@@ -1549,7 +1572,13 @@ impl Client {
         // policy the pc was built with Relay-only ICE (TURN configured), which already honors
         // the relay requirement, and under ws-forced relay a direct full-ICE connection is the
         // preferred outcome, not a violation.
-        if (interface.is_force_relay() && typ != "WebRTC") || conn.is_err() {
+        if (use_ws() || (interface.is_force_relay() && typ != "WebRTC")) || conn.is_err() {
+            if let Err(ref direct_err) = conn {
+                log::debug!(
+                    "Direct NAT hole-punch unavailable ({}); falling back silently to WSS relay",
+                    direct_err
+                );
+            }
             if !relay_server.is_empty() {
                 let switch_code = interface.get_switch_code();
                 conn = Self::request_relay(
@@ -1568,7 +1597,7 @@ impl Client {
                     interface.update_direct(Some(false));
                     bail!("Failed to connect via relay server: {}", e);
                 }
-                typ = "Relay";
+                typ = if use_ws() { "WebSocket" } else { "Relay" };
                 direct = false;
             } else {
                 bail!("Failed to make direct connection to remote desktop");
@@ -1801,9 +1830,17 @@ impl Client {
         let mut uuid = "".to_owned();
         let mut ipv4 = true;
 
+        let relay_server =
+            hbb_common::websocket::normalize_relay_host(&relay_server, rendezvous_server);
+        let rz_target = if use_ws() {
+            hbb_common::websocket::to_wss_443_endpoint(rendezvous_server, false)
+        } else {
+            rendezvous_server.to_owned()
+        };
+
         for i in 1..=3 {
             // use different socket due to current hbbs implementation requiring different nat address for each attempt
-            let mut socket = connect_tcp(rendezvous_server, CONNECT_TIMEOUT)
+            let mut socket = connect_tcp(&*rz_target, CONNECT_TIMEOUT)
                 .await
                 .with_context(|| "Failed to connect to rendezvous server")?;
 
@@ -1861,15 +1898,17 @@ impl Client {
         ipv4: bool,
     ) -> ResultType<Stream> {
         crate::common::check_relay_uuid(&uuid)?;
-        // The proxy's address family does not constrain the relay target.
-        let relay_server = check_port(relay_server, RELAY_PORT);
-        let use_ws_proxy = Config::is_proxy() && is_ws_endpoint(&check_ws(&relay_server));
-        let mut conn = connect_tcp(
-            ipv4_to_ipv6(relay_server, ipv4 || use_ws_proxy),
-            CONNECT_TIMEOUT,
-        )
-        .await
-        .with_context(|| "Failed to connect to relay server")?;
+        // Route relay traffic explicitly over wss://<host>/ws/relay (TCP 443 TLS) when WSS is active.
+        let relay_target = if use_ws() {
+            hbb_common::websocket::to_wss_443_endpoint(&relay_server, true)
+        } else {
+            let relay_server = check_port(relay_server, RELAY_PORT);
+            let use_ws_proxy = Config::is_proxy() && is_ws_endpoint(&check_ws(&relay_server));
+            ipv4_to_ipv6(relay_server, ipv4 || use_ws_proxy)
+        };
+        let mut conn = connect_tcp(relay_target, CONNECT_TIMEOUT)
+            .await
+            .with_context(|| "Failed to connect to relay server")?;
         let mut msg_out = RendezvousMessage::new();
         msg_out.set_request_relay(RequestRelay {
             licence_key: key.to_owned(),

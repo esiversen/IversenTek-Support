@@ -693,6 +693,10 @@ impl Drop for CheckTestNatType {
 }
 
 pub fn test_nat_type() {
+    if config::use_ws() {
+        Config::set_nat_type(NatType::SYMMETRIC as _);
+        return;
+    }
     test_ipv6_sync();
     use std::sync::atomic::{AtomicBool, Ordering};
     std::thread::spawn(move || {
@@ -1296,6 +1300,9 @@ fn get_api_server_(api: String, custom: String) -> String {
     }
     let s0 = get_custom_rendezvous_server(custom);
     if !s0.is_empty() {
+        if config::use_ws() && s0.eq_ignore_ascii_case(config::RENDEZVOUS_SERVER) {
+            return "".to_owned();
+        }
         let s = crate::increase_port(&s0, -2);
         if s == s0 {
             let s = if hbb_common::is_ipv6_str(&s) && !s.starts_with('[') {
