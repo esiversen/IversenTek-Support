@@ -181,17 +181,17 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
   );
 
   static final dark = ColorThemeExtension(
-    border: Color(0xFF555555),
-    border2: Color(0xFFE5E5E5),
-    border3: Colors.white24,
-    highlight: Color(0xFF3F3F3F),
-    drag_indicator: Colors.grey,
-    shadow: Colors.grey,
-    errorBannerBg: Color(0xFF470F2D),
-    me: Colors.greenAccent,
-    toastBg: Colors.white.withOpacity(0.6),
-    toastText: Colors.black,
-    divider: Colors.white38,
+    border: Color(0xFF1E293B),
+    border2: Color(0xFF00D4FF),
+    border3: Color(0x3300D4FF),
+    highlight: Color(0xFF151E2E),
+    drag_indicator: Color(0xFF64748B),
+    shadow: Color(0xFF020408),
+    errorBannerBg: Color(0xFF3B0D1E),
+    me: Color(0xFF00F59B),
+    toastBg: Color(0xE60D121D),
+    toastText: Color(0xFFF0F8FF),
+    divider: Color(0xFF1E293B),
   );
 
   @override
@@ -248,18 +248,23 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
 class MyTheme {
   MyTheme._();
 
+  static const Color wyrdBg = Color(0xFF07090F);
+  static const Color wyrdCard = Color(0xFF0D121D);
+  static const Color wyrdCyan = Color(0xFF00D4FF);
+  static const Color wyrdEmerald = Color(0xFF00F59B);
+
   static const Color grayBg = Color(0xFFEFEFF2);
-  static const Color accent = Color(0xFF0071FF);
-  static const Color accent50 = Color(0x770071FF);
-  static const Color accent80 = Color(0xAA0071FF);
-  static const Color canvasColor = Color(0xFF212121);
-  static const Color border = Color(0xFFCCCCCC);
-  static const Color idColor = Color(0xFF00B6F0);
-  static const Color darkGray = Color.fromARGB(255, 148, 148, 148);
-  static const Color cmIdColor = Color(0xFF21790B);
-  static const Color dark = Colors.black87;
-  static const Color button = Color(0xFF2C8CFF);
-  static const Color hoverBorder = Color(0xFF999999);
+  static const Color accent = Color(0xFF00D4FF);
+  static const Color accent50 = Color(0x7700D4FF);
+  static const Color accent80 = Color(0xCC00D4FF);
+  static const Color canvasColor = Color(0xFF07090F);
+  static const Color border = Color(0xFF1E293B);
+  static const Color idColor = Color(0xFF00D4FF);
+  static const Color darkGray = Color.fromARGB(255, 148, 163, 184);
+  static const Color cmIdColor = Color(0xFF00F59B);
+  static const Color dark = Color(0xFF07090F);
+  static const Color button = Color(0xFF00D4FF);
+  static const Color hoverBorder = Color(0xFF00D4FF);
 
   // ListTile
   static const ListTileThemeData listTileTheme = ListTileThemeData(
@@ -471,48 +476,57 @@ class MyTheme {
   static ThemeData darkTheme = ThemeData(
     useMaterial3: false,
     brightness: Brightness.dark,
-    hoverColor: Color.fromARGB(255, 45, 46, 53),
-    scaffoldBackgroundColor: Color(0xFF18191E),
-    dialogBackgroundColor: Color(0xFF18191E),
+    hoverColor: Color(0xFF151E2E),
+    scaffoldBackgroundColor: Color(0xFF07090F),
+    dialogBackgroundColor: Color(0xFF0D121D),
     appBarTheme: AppBarTheme(
+      backgroundColor: Color(0xFF07090F),
       shadowColor: Colors.transparent,
     ),
     dialogTheme: DialogTheme(
       elevation: 15,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18.0),
+        borderRadius: BorderRadius.circular(14.0),
         side: BorderSide(
           width: 1,
-          color: Color(0xFF24252B),
+          color: Color(0x4400D4FF),
         ),
       ),
     ),
     scrollbarTheme: scrollbarThemeDark,
     inputDecorationTheme: (isDesktop || isWebDesktop)
         ? InputDecorationTheme(
-            fillColor: Color(0xFF24252B),
+            fillColor: Color(0xFF0D121D),
             filled: true,
             isDense: true,
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: Color(0xFF1E293B), width: 1),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: Color(0xFF00D4FF), width: 1.5),
+            ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
             ),
           )
         : null,
     textTheme: const TextTheme(
-      titleLarge: TextStyle(fontSize: 19),
-      titleSmall: TextStyle(fontSize: 14),
-      bodySmall: TextStyle(fontSize: 12, height: 1.25),
-      bodyMedium: TextStyle(fontSize: 14, height: 1.25),
+      titleLarge: TextStyle(fontSize: 19, color: Color(0xFFF0F8FF)),
+      titleSmall: TextStyle(fontSize: 14, color: Color(0xFFE2E8F0)),
+      bodySmall: TextStyle(fontSize: 12, height: 1.25, color: Color(0xFF94A3B8)),
+      bodyMedium: TextStyle(fontSize: 14, height: 1.25, color: Color(0xFFE2E8F0)),
       labelLarge: TextStyle(
         fontSize: 16.0,
         fontWeight: FontWeight.bold,
-        color: accent80,
+        color: accent,
       ),
     ),
-    cardColor: Color(0xFF24252B),
+    cardColor: Color(0xFF0D121D),
     visualDensity: VisualDensity.adaptivePlatformDensity,
     tabBarTheme: const TabBarTheme(
-      labelColor: Colors.white70,
+      labelColor: Color(0xFFF0F8FF),
     ),
     tooltipTheme: tooltipTheme(),
     splashColor: (isDesktop || isWebDesktop) ? Colors.transparent : null,
@@ -522,8 +536,8 @@ class MyTheme {
         ? TextButtonThemeData(
             style: TextButton.styleFrom(
               splashFactory: NoSplash.splashFactory,
-              disabledForegroundColor: Colors.white70,
-              foregroundColor: Colors.white70,
+              disabledForegroundColor: Colors.white54,
+              foregroundColor: Color(0xFF00D4FF),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(18.0),
               ),
@@ -533,8 +547,8 @@ class MyTheme {
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         backgroundColor: MyTheme.accent,
-        foregroundColor: Colors.white,
-        disabledForegroundColor: Colors.white70,
+        foregroundColor: Color(0xFF07090F),
+        disabledForegroundColor: Colors.white54,
         disabledBackgroundColor: Colors.white10,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8.0),
@@ -543,10 +557,10 @@ class MyTheme {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        backgroundColor: Color(0xFF24252B),
-        side: BorderSide(color: Colors.white12, width: 0.5),
-        disabledForegroundColor: Colors.white70,
-        foregroundColor: Colors.white70,
+        backgroundColor: Color(0xFF0D121D),
+        side: BorderSide(color: Color(0x5500D4FF), width: 1.0),
+        disabledForegroundColor: Colors.white54,
+        foregroundColor: Color(0xFFE2E8F0),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8.0),
         ),
@@ -558,17 +572,21 @@ class MyTheme {
     listTileTheme: listTileTheme,
     menuBarTheme: MenuBarThemeData(
         style: MenuStyle(
-            backgroundColor: MaterialStatePropertyAll(Color(0xFF121212)))),
+            backgroundColor: MaterialStatePropertyAll(Color(0xFF07090F)))),
     colorScheme: ColorScheme.dark(
-      primary: Colors.blue,
-      secondary: accent,
-      background: Color(0xFF24252B),
+      primary: Color(0xFF00D4FF),
+      onPrimary: Color(0xFF07090F),
+      secondary: Color(0xFF00F59B),
+      onSecondary: Color(0xFF07090F),
+      surface: Color(0xFF0D121D),
+      background: Color(0xFF0D121D),
     ),
     popupMenuTheme: PopupMenuThemeData(
+        color: Color(0xFF0D121D),
         shape: RoundedRectangleBorder(
-      side: BorderSide(color: Colors.white24),
-      borderRadius: BorderRadius.all(Radius.circular(8.0)),
-    )),
+          side: BorderSide(color: Color(0x4400D4FF)),
+          borderRadius: BorderRadius.all(Radius.circular(8.0)),
+        )),
   ).copyWith(
     extensions: <ThemeExtension<dynamic>>[
       ColorThemeExtension.dark,
@@ -625,7 +643,7 @@ class MyTheme {
       case "dark":
         return ThemeMode.dark;
       default:
-        return ThemeMode.system;
+        return ThemeMode.dark;
     }
   }
 }
@@ -3778,7 +3796,7 @@ Widget loadPowered(BuildContext context) {
     cursor: SystemMouseCursors.click,
     child: GestureDetector(
       onTap: () {
-        launchUrl(Uri.parse('https://rustdesk.com'));
+        launchUrl(Uri.parse('https://iversentek.us'));
       },
       child: Opacity(
           opacity: 0.5,

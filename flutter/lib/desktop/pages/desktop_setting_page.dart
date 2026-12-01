@@ -2617,7 +2617,7 @@ class _AboutState extends State<_About> {
                       .marginSymmetric(vertical: 4.0)),
               InkWell(
                   onTap: () {
-                    launchUrlString('https://rustdesk.com/privacy.html');
+                    launchUrlString('https://iversentek.us');
                   },
                   child: Text(
                     translate('Privacy Statement'),
@@ -2625,16 +2625,20 @@ class _AboutState extends State<_About> {
                   ).marginSymmetric(vertical: 4.0)),
               InkWell(
                   onTap: () {
-                    launchUrlString('https://rustdesk.com');
+                    launchUrlString('https://iversentek.us');
                   },
                   child: Text(
                     translate('Website'),
                     style: linkStyle,
                   ).marginSymmetric(vertical: 4.0)),
               Container(
-                decoration: const BoxDecoration(color: Color(0xFF2c8cff)),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0D121D),
+                  border: Border.all(color: const Color(0x5500D4FF)),
+                  borderRadius: BorderRadius.circular(8.0),
+                ),
                 padding:
-                    const EdgeInsets.symmetric(vertical: 24, horizontal: 8),
+                    const EdgeInsets.symmetric(vertical: 20, horizontal: 12),
                 child: SelectionArea(
                     child: Row(
                   children: [
@@ -2643,14 +2647,14 @@ class _AboutState extends State<_About> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Copyright © ${DateTime.now().toString().substring(0, 4)} Purslane Tech Pte. Ltd.\n$license',
-                            style: const TextStyle(color: Colors.white),
+                            'Copyright © ${DateTime.now().toString().substring(0, 4)} IversenTek\n$license',
+                            style: const TextStyle(color: Color(0xFFF0F8FF)),
                           ),
                           Text(
                             translate('Slogan_tip'),
-                            style: TextStyle(
+                            style: const TextStyle(
                                 fontWeight: FontWeight.w800,
-                                color: Colors.white),
+                                color: Color(0xFF00D4FF)),
                           )
                         ],
                       ),

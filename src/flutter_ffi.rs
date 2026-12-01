@@ -1143,11 +1143,11 @@ pub fn main_get_socks() -> Vec<String> {
 }
 
 pub fn main_get_app_name() -> String {
-    get_app_name()
+    hbb_common::config::APP_DISPLAY_NAME.to_owned()
 }
 
 pub fn main_get_app_name_sync() -> SyncReturn<String> {
-    SyncReturn(get_app_name())
+    SyncReturn(hbb_common::config::APP_DISPLAY_NAME.to_owned())
 }
 
 pub fn main_uri_prefix_sync() -> SyncReturn<String> {

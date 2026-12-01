@@ -10,6 +10,7 @@ import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/widgets/popup_menu.dart';
 import 'package:flutter_hbb/models/state_model.dart';
 import 'package:get/get.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:flutter_hbb/models/peer_model.dart';
@@ -41,12 +42,17 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
   double? get height => bind.isIncomingOnly() ? null : em * 3;
 
   void onUsePublicServerGuide() {
-    const url = "https://rustdesk.com/pricing";
+    const url = "https://iversentek.us";
     canLaunchUrlString(url).then((can) {
       if (can) {
         launchUrlString(url);
       }
     });
+  }
+
+  void onOpenSpeedCheck() {
+    final uri = Uri.parse('https://speed.iversentek.us');
+    launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   @override
@@ -109,6 +115,32 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
           ),
         );
 
+    speedCheckButton() => OutlinedButton.icon(
+          onPressed: onOpenSpeedCheck,
+          style: OutlinedButton.styleFrom(
+            backgroundColor: const Color(0xFF0D121D),
+            foregroundColor: const Color(0xFF00D4FF),
+            side: const BorderSide(color: Color(0x8800D4FF), width: 1.0),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            minimumSize: const Size(0, 28),
+            visualDensity: VisualDensity.compact,
+          ),
+          icon: const Icon(
+            Icons.speed_rounded,
+            size: 14,
+            color: Color(0xFF00D4FF),
+          ),
+          label: const Text(
+            'Run Connection & Speed Check (speed.iversentek.us)',
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFFE2E8F0),
+            ),
+          ),
+        );
+
     basicWidget() => Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
@@ -121,19 +153,28 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
                         stateGlobal.svcStatus.value == SvcStatus.connecting
                     ? kColorWarn
                     : (stateGlobal.svcStatus.value == SvcStatus.ready
-                        ? Color.fromARGB(255, 50, 190, 166)
-                        : Color.fromARGB(255, 224, 79, 95)),
+                        ? const Color(0xFF00F59B)
+                        : const Color.fromARGB(255, 224, 79, 95)),
               ),
             ).marginSymmetric(horizontal: em),
-            Container(
-              width: isIncomingOnly ? 226 : null,
-              child: _buildConnStatusMsg(),
+            Flexible(
+              child: Container(
+                width: isIncomingOnly ? 226 : null,
+                child: _buildConnStatusMsg(),
+              ),
             ),
             // stop
             if (!isIncomingOnly) startServiceWidget(),
             // ready && public
             // No need to show the guide if is custom client.
             if (!isIncomingOnly) setupServerWidget(),
+            if (!isIncomingOnly) ...[
+              const SizedBox(width: 8),
+              Flexible(
+                flex: 0,
+                child: speedCheckButton().marginOnly(right: 12),
+              ),
+            ],
           ],
         );
 
@@ -141,12 +182,17 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
       height: height,
       child: Obx(() => isIncomingOnly
           ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 basicWidget(),
                 Align(
                         child: startServiceWidget(),
                         alignment: Alignment.centerLeft)
                     .marginOnly(top: 2.0, left: 22.0),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6.0, left: 14.0),
+                  child: speedCheckButton(),
+                ),
               ],
             )
           : basicWidget()),
