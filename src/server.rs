@@ -1,3 +1,5 @@
+// Modified by IversenTek, 2026-12-01. Original work: RustDesk, AGPL-3.0.
+// Changes: Honor portable listener lock (disable-tcp-listen) during customer rescue sessions.
 use std::{
     collections::HashMap,
     net::SocketAddr,

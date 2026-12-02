@@ -1,3 +1,5 @@
+# Modified by IversenTek, 2026-12-01. Original work: RustDesk, AGPL-3.0.
+# Changes: IversenTek Remote Support branding, portable lock, and WSS:443 client integration.
 # Project-level configuration.
 cmake_minimum_required(VERSION 3.14)
 project(rustdesk LANGUAGES CXX)

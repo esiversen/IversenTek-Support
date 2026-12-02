@@ -1,3 +1,5 @@
+// Modified by IversenTek, 2026-12-01. Original work: RustDesk, AGPL-3.0.
+// Changes: Connect rendezvous mediator over WSS:443 /ws/id endpoint.
 use std::{
     collections::{hash_map::RandomState, HashMap, VecDeque},
     hash::BuildHasher,

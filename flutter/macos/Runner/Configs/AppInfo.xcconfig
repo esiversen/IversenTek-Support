@@ -1,3 +1,5 @@
+# Modified by IversenTek, 2026-12-01. Original work: RustDesk, AGPL-3.0.
+# Changes: IversenTek Remote Support branding, portable lock, and WSS:443 client integration.
 // Application-level settings for the Runner target.
 //
 // This may be replaced with something auto-generated from metadata (e.g., pubspec.yaml) in the

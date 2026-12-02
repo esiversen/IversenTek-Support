@@ -1,3 +1,5 @@
+// Modified by IversenTek, 2026-12-01. Original work: RustDesk, AGPL-3.0.
+// Changes: IversenTek Remote Support branding, portable lock, and WSS:443 client integration.
 use native_windows_gui as nwg;
 use nwg::NativeUi;
 use std::cell::RefCell;

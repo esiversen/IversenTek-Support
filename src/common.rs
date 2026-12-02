@@ -1,3 +1,5 @@
+// Modified by IversenTek, 2026-12-01. Original work: RustDesk, AGPL-3.0.
+// Changes: Lock custom rendezvous/relay server options for IversenTek portable rescue.
 use std::{
     collections::HashMap,
     future::Future,

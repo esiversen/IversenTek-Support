@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Modified by IversenTek, 2026-12-01. Original work: RustDesk, AGPL-3.0.
+# Changes: IversenTek Remote Support branding, portable lock, and WSS:443 client integration.
 
 import os
 import glob

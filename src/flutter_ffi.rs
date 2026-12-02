@@ -1,3 +1,5 @@
+// Modified by IversenTek, 2026-12-01. Original work: RustDesk, AGPL-3.0.
+// Changes: IversenTek Remote Support branding, portable lock, and WSS:443 client integration.
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 use crate::{
     keyboard::input_source::{change_input_source, get_cur_session_input_source},
